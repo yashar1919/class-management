@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useCallback, useRef } from "react";
+import { useState, useEffect, useCallback } from "react";
 import NotificationService, {
   NotificationData,
   PushSubscriptionData,
@@ -36,10 +36,6 @@ export const useNotification = (): UseNotificationReturn => {
   const [error, setError] = useState<string | null>(null);
   const [isAutoSending, setIsAutoSending] = useState(false);
   const [autoSendCount, setAutoSendCount] = useState(0);
-
-  // Refs برای interval ID و count
-  const intervalRef = useRef<NodeJS.Timeout | null>(null);
-  const countRef = useRef(0);
 
   // Check subscription status
   const checkSubscription = useCallback(async () => {
@@ -140,64 +136,63 @@ export const useNotification = (): UseNotificationReturn => {
       }
     }, []);
 
-  // Start auto-send notifications every 10 seconds
-  const startAutoSend = useCallback(() => {
-    if (intervalRef.current || !isSubscribed || permission !== "granted") {
+  // Start auto-send notifications every 10 seconds (via Service Worker)
+  const startAutoSend = useCallback(async () => {
+    if (!isSubscribed || permission !== "granted") {
+      console.error(
+        "[useNotification] Cannot start auto-send: not subscribed or no permission"
+      );
       return;
     }
 
-    setIsAutoSending(true);
-    setAutoSendCount(0);
-    countRef.current = 0;
-
-    // ارسال اولیه
-    sendTestNotification({
-      title: "🔥 کلاسکو - خودکار",
-      body: `ارسال خودکار شروع شد - ${new Date().toLocaleTimeString("fa-IR")}`,
-      requireInteraction: false,
-    }).catch(console.error);
-
-    // تنظیم interval برای هر 10 ثانیه
-    intervalRef.current = setInterval(async () => {
-      try {
-        countRef.current += 1;
-        const currentCount = countRef.current;
-
-        setAutoSendCount(currentCount);
-
-        // ارسال نوتیفیکیشن
-        await sendTestNotification({
-          title: `🎓 کلاسکو #${currentCount}`,
-          body: `پیام خودکار ${currentCount} - ${new Date().toLocaleTimeString("fa-IR")}`,
-          url: "/class",
-          requireInteraction: false,
-          vibrate: [100, 50, 100],
-        });
-      } catch (error) {
-        console.error("[Auto-send] Error:", error);
+    try {
+      const service = NotificationService.getInstance();
+      if (!service.registration) {
+        console.error("[useNotification] Service Worker not registered");
+        return;
       }
-    }, 10000); // 10 ثانیه
 
-    console.log("🚀 Auto-send notifications started (every 10 seconds)");
-  }, [isSubscribed, permission, sendTestNotification]);
+      // Send message to Service Worker to start auto-send
+      service.registration.active?.postMessage({
+        type: "START_AUTO_SEND",
+      });
 
-  // Stop auto-send notifications
-  const stopAutoSend = useCallback(() => {
-    if (intervalRef.current) {
-      clearInterval(intervalRef.current);
-      intervalRef.current = null;
-      setIsAutoSending(false);
-      countRef.current = 0;
+      setIsAutoSending(true);
       setAutoSendCount(0);
-      console.log("⏹️ Auto-send notifications stopped");
+      console.log("🚀 Auto-send notifications started via Service Worker");
+    } catch (error) {
+      console.error("[useNotification] Error starting auto-send:", error);
+    }
+  }, [isSubscribed, permission]);
+
+  // Stop auto-send notifications (via Service Worker)
+  const stopAutoSend = useCallback(async () => {
+    try {
+      const service = NotificationService.getInstance();
+      if (service.registration) {
+        // Send message to Service Worker to stop auto-send
+        service.registration.active?.postMessage({
+          type: "STOP_AUTO_SEND",
+        });
+      }
+
+      setIsAutoSending(false);
+      setAutoSendCount(0);
+      console.log("⏹️ Auto-send notifications stopped via Service Worker");
+    } catch (error) {
+      console.error("[useNotification] Error stopping auto-send:", error);
     }
   }, []);
 
-  // Cleanup interval on unmount or when subscription changes
+  // Cleanup on unmount
   useEffect(() => {
     return () => {
-      if (intervalRef.current) {
-        clearInterval(intervalRef.current);
+      // Stop auto-send when component unmounts
+      const service = NotificationService.getInstance();
+      if (service.registration) {
+        service.registration.active?.postMessage({
+          type: "STOP_AUTO_SEND",
+        });
       }
     };
   }, []);
@@ -251,6 +246,33 @@ export const useNotification = (): UseNotificationReturn => {
         const currentPermission = service.getPermissionStatus();
         setPermission(currentPermission);
         await checkSubscription();
+
+        // Listen for Service Worker messages
+        if ("serviceWorker" in navigator) {
+          navigator.serviceWorker.addEventListener("message", (event) => {
+            const { type, count, isActive, finalCount } = event.data;
+
+            switch (type) {
+              case "AUTO_SEND_COUNT_UPDATE":
+                setAutoSendCount(count);
+                setIsAutoSending(isActive);
+                break;
+              case "AUTO_SEND_STARTED":
+                setIsAutoSending(true);
+                setAutoSendCount(count || 0);
+                break;
+              case "AUTO_SEND_STOPPED":
+                setIsAutoSending(false);
+                setAutoSendCount(0);
+                console.log(
+                  `[useNotification] Auto-send stopped. Total sent: ${finalCount}`
+                );
+                break;
+              default:
+                break;
+            }
+          });
+        }
       } catch (err) {
         console.error("[useNotification] Initialize error:", err);
         setError(

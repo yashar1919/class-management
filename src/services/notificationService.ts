@@ -28,7 +28,7 @@ export interface PushSubscriptionData {
 class NotificationService {
   private static instance: NotificationService;
   private isSupported: boolean = false;
-  private registration: ServiceWorkerRegistration | null = null;
+  public registration: ServiceWorkerRegistration | null = null;
 
   private constructor() {
     this.checkSupport();
