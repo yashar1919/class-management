@@ -142,13 +142,21 @@ class NotificationService {
         throw new Error("VAPID public key not found");
       }
 
-      // Subscribe to push notifications
+      // Subscribe to push notifications with iOS compatibility
       const subscription = await this.registration.pushManager.subscribe({
-        userVisibleOnly: true,
+        userVisibleOnly: true, // Required for all browsers
         applicationServerKey: this.urlBase64ToUint8Array(
           publicKey
         ) as BufferSource,
       });
+
+      // iOS specific: Request notification permission again if needed
+      if (Notification.permission !== "granted") {
+        const permission = await Notification.requestPermission();
+        if (permission !== "granted") {
+          throw new Error("Notification permission denied after subscription");
+        }
+      }
 
       const subscriptionData: PushSubscriptionData = {
         endpoint: subscription.endpoint,

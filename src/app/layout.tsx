@@ -37,12 +37,23 @@ export default function RootLayout({
         className={`bg-zinc-800 text-white ${geistSans.variable} ${geistMono.variable} antialiased`}
       >
         <head>
+          {/* PWA Meta Tags */}
           <meta name="mobile-web-app-capable" content="yes" />
+          <meta name="apple-mobile-web-app-capable" content="yes" />
+          <meta name="apple-mobile-web-app-title" content="کلاسکو" />
           <meta
             name="apple-mobile-web-app-status-bar-style"
             content="black-translucent"
           />
           <meta name="viewport" content="width=device-width, initial-scale=1" />
+
+          {/* iOS Push Notification Support */}
+          <meta name="apple-touch-fullscreen" content="yes" />
+          <link rel="apple-touch-icon" href="/icon512_rounded.png" />
+          <link rel="apple-touch-startup-image" href="/icon512_rounded.png" />
+
+          {/* Service Worker Registration */}
+          <link rel="manifest" href="/manifest.webmanifest" />
         </head>
         {/* شرط رندر را به Wrapper سپردیم */}
         <AppShellWrapper>{children}</AppShellWrapper>

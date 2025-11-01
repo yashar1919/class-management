@@ -1,7 +1,6 @@
 import React from "react";
 import { Switch } from "antd";
 import { useTranslation } from "react-i18next";
-import NotificationManager from "./NotificationManager";
 
 const Settings: React.FC = () => {
   const { i18n, t } = useTranslation();
@@ -35,11 +34,6 @@ const Settings: React.FC = () => {
             }}
           />
         </div>
-      </div>
-
-      {/* Notification Settings */}
-      <div className="w-full max-w-2xl">
-        <NotificationManager />
       </div>
     </div>
   );

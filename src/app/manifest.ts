@@ -26,8 +26,17 @@ export default function manifest(): MetadataRoute.Manifest {
         type: "image/png",
         purpose: "any",
       },
+      {
+        src: "/icon512_rounded.png",
+        sizes: "144x144",
+        type: "image/png",
+        purpose: "any",
+      },
     ],
-    // برای PWA Features
+    // برای PWA Features و iOS Background Notifications
     prefer_related_applications: false,
+    // iOS specific settings
+    scope: "/",
+    id: "/",
   };
 }

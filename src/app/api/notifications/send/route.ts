@@ -19,7 +19,6 @@ export async function POST(request: NextRequest) {
       icon = "/icon512_rounded.png",
       badge = "/icon512_maskable.png",
       tag = "classco-notification",
-      requireInteraction = true,
       targetEndpoint = null, // اگر null باشد، به همه ارسال می‌شود
     } = body;
 
@@ -41,20 +40,22 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    // Prepare notification payload
+    // Prepare notification payload optimized for iOS
     const notificationPayload = JSON.stringify({
       title,
       body: message,
       icon,
       badge,
-      tag,
+      tag: `${tag}-${Date.now()}`, // Unique tag for iOS to show multiple notifications
       url,
-      requireInteraction,
+      requireInteraction: false, // iOS works better with false
+      silent: false,
+      renotify: true, // Force show on iOS even with same tag
       vibrate: [200, 100, 200],
       timestamp: Date.now(),
       actions: [
         {
-          action: "view",
+          action: "open",
           title: "مشاهده",
           icon: "/icon512_maskable.png",
         },
@@ -63,6 +64,11 @@ export async function POST(request: NextRequest) {
           title: "بستن",
         },
       ],
+      data: {
+        url,
+        timestamp: Date.now(),
+        notificationId: `classco-${Date.now()}`,
+      },
     });
 
     // Send notifications to all active subscriptions
